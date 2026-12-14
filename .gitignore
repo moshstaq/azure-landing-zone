@@ -1,12 +1,21 @@
-# .gitignore
-
 # Terraform
 *.tfstate
 *.tfstate.*
 .terraform/
 .terraform.lock.hcl
+crash.log
+*.tfplan
+tfplan
+plan_output.txt
+result.json
+
+# Variable files are local-only by default: they hold environment-specific
+# identifiers (subscription, management group, contact details).
 *.tfvars
+*.tfvars.json
+# Committed on purpose: placeholders and non-sensitive configuration only.
 !*.tfvars.example
+!platform/identity/github-oidc/terraform.tfvars
 
 # Secrets
 *.pem
@@ -23,22 +32,16 @@ Thumbs.db
 .vscode/
 .idea/
 *.swp
-*.swo   
+*.swo
 
 # Logs
-*.log 
+*.log
 
-#Screenshots
+# Screenshots
 *.png
 *.jpg
 *.jpeg
-*.gif*.tfvars
-*.tfstate
-*.tfstate.*
-.terraform/
-*.bak
+*.gif
 
-*.tfvars
-!platform/management/terraform.tfvars
-!platform/governance/terraform.tfvars
-!platform/identity/github-oidc/terraform.tfvars
+# Backups
+*.bak

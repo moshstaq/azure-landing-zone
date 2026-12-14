@@ -1,4 +1,6 @@
-management_group_id = "4a260337-4a58-4c03-b6ac-75b5cc0de325"
+# Non-sensitive configuration, committed on purpose (see .gitignore).
+# management_group_id is not stored here: supply it with TF_VAR_management_group_id
+# or a gitignored *.auto.tfvars file. This module is applied manually.
 
 github_org  = "moshstaq"
 environment = "platform"
