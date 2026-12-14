@@ -1,23 +1,42 @@
 name: Platform Plan
 
+# Runs on every PR that touches platform code or the pipeline itself.
+#
+# For each changed module in .github/terraform-modules.json:
+#   - always: terraform fmt -check, init -backend=false, validate (no Azure access)
+#   - plan_enabled modules: terraform plan against Azure with the plan identity
+#   - other modules: marked "NOT PLANNED - manual plan required" in the PR comment
+#     and as a warning annotation, so an offline validate is never mistaken for a plan.
+# A plan error fails the job. Nothing in this workflow applies changes.
+
 on:
   pull_request:
     branches: [main]
     paths:
       - "platform/**"
-      - ".github/workflows/terraform-matrix-plan.yml"
+      - ".github/terraform-modules.json"
+      - ".github/scripts/**"
+      - ".github/workflows/**"
 
 permissions:
   id-token: write
   contents: read
   pull-requests: write
 
+concurrency:
+  group: platform-plan-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
 env:
+  TF_VERSION: 1.12.2
+  TF_IN_AUTOMATION: "true"
   ARM_CLIENT_ID: ${{ secrets.AZURE_PLAN_CLIENT_ID }}
   ARM_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
   ARM_SUBSCRIPTION_ID: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
   ARM_USE_OIDC: true
   ARM_USE_AZUREAD: true
+  # Values kept out of the public repository; see README "Variable inputs".
+  TF_VAR_alert_email: ${{ secrets.ALERT_EMAIL }}
 
 jobs:
   detect-changes:
@@ -28,105 +47,124 @@ jobs:
       has_changes: ${{ steps.set-matrix.outputs.has_changes }}
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
-          fetch-depth: 0
-
-      - name: Get changed files
-        id: changed-files
-        uses: tj-actions/changed-files@v44
-        with:
-          files: |
-            platform/**
+          fetch-depth: 2
 
       - name: Determine affected modules
         id: set-matrix
         run: |
-          MODULES=$(cat .github/terraform-modules.json)
-          CHANGED="${{ steps.changed-files.outputs.all_changed_files }}"
-          echo "Changed files: $CHANGED"
-
-          AFFECTED_MODULES="[]"
-
-          for path in $(echo "$MODULES" | jq -r '.modules[] | select(.ci_enabled == true) | .path'); do
-            for file in $CHANGED; do
-              if [[ "$file" == "$path"* ]]; then
-                MODULE=$(echo "$MODULES" | jq -c ".modules[] | select(.path == \"$path\")")
-                AFFECTED_MODULES=$(echo "$AFFECTED_MODULES" | jq -c ". + [$MODULE]")
-                break
-              fi
-            done
-          done
-
-          AFFECTED_MODULES=$(echo "$AFFECTED_MODULES" | jq -c 'unique | sort_by(.tier)')
-          echo "Affected modules: $AFFECTED_MODULES"
-
-          if [ "$AFFECTED_MODULES" == "[]" ]; then
-            echo "has_changes=false" >> $GITHUB_OUTPUT
-            echo "matrix={\"include\":[]}" >> $GITHUB_OUTPUT
+          # The PR checkout is the merge commit: HEAD^1 is the base branch tip.
+          MODULES=$(.github/scripts/detect-modules.sh HEAD^1 HEAD)
+          echo "Affected modules: $MODULES"
+          if [ "$MODULES" = "[]" ]; then
+            echo "has_changes=false" >> "$GITHUB_OUTPUT"
+            echo 'matrix={"include":[]}' >> "$GITHUB_OUTPUT"
           else
-            echo "has_changes=true" >> $GITHUB_OUTPUT
-            echo "matrix={\"include\":$AFFECTED_MODULES}" >> $GITHUB_OUTPUT
+            echo "has_changes=true" >> "$GITHUB_OUTPUT"
+            echo "matrix={\"include\":$MODULES}" >> "$GITHUB_OUTPUT"
           fi
 
   plan:
-    name: Plan - ${{ matrix.name }}
+    name: Check - ${{ matrix.name }}
     needs: detect-changes
     if: needs.detect-changes.outputs.has_changes == 'true'
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix: ${{ fromJson(needs.detect-changes.outputs.matrix) }}
+    defaults:
+      run:
+        working-directory: ${{ matrix.path }}
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
-      - name: Azure Login (OIDC)
-        uses: azure/login@v2
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ced269862dd # v3
+        with:
+          terraform_version: ${{ env.TF_VERSION }}
+          terraform_wrapper: false
+
+      - name: Terraform fmt
+        id: fmt
+        run: terraform fmt -check -diff
+
+      - name: Terraform validate (offline)
+        id: validate
+        run: |
+          terraform init -backend=false -input=false
+          terraform validate
+
+      - name: Check required inputs
+        if: matrix.plan_enabled
+        env:
+          REQUIRED: ${{ join(matrix.required_env, ' ') }}
+        run: |
+          missing=""
+          for v in $REQUIRED; do
+            [ -n "${!v:-}" ] || missing="$missing $v"
+          done
+          if [ -n "$missing" ]; then
+            echo "::error::Missing required inputs for ${{ matrix.name }}:$missing. Add the matching repository secret (see README 'Variable inputs')."
+            exit 1
+          fi
+
+      - name: Azure Login (OIDC, plan identity)
+        if: matrix.plan_enabled
+        uses: azure/login@7184910d9eb2b1c5e48f7073824a90609bb9b6d6 # v2
         with:
           client-id: ${{ secrets.AZURE_PLAN_CLIENT_ID }}
           tenant-id: ${{ secrets.AZURE_TENANT_ID }}
           subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
 
-      - name: Setup Terraform
-        uses: hashicorp/setup-terraform@v3
-        with:
-          terraform_version: 1.5.7
-
-      - name: Terraform Init
-        working-directory: ${{ matrix.path }}
-        run: terraform init
-
-      - name: Terraform Validate
-        working-directory: ${{ matrix.path }}
-        run: terraform validate
-
-      - name: Terraform Plan
+      - name: Terraform plan
         id: plan
-        working-directory: ${{ matrix.path }}
+        if: matrix.plan_enabled
         run: |
-          terraform plan -no-color -input=false -out=tfplan 2>&1 | tee plan_output.txt
-          echo "exitcode=${PIPESTATUS[0]}" >> $GITHUB_OUTPUT
-        continue-on-error: true
+          terraform init -input=false -reconfigure
+          set +e
+          terraform plan -no-color -input=false -lock-timeout=5m -detailed-exitcode -out=tfplan > plan_output.txt 2>&1
+          code=$?
+          set -e
+          cat plan_output.txt
+          echo "exitcode=$code" >> "$GITHUB_OUTPUT"
 
-      - name: Create plan summary
-        working-directory: ${{ matrix.path }}
+      - name: Record result
+        if: always()
+        env:
+          PLAN_ENABLED: ${{ matrix.plan_enabled }}
+          FMT: ${{ steps.fmt.outcome }}
+          VALIDATE: ${{ steps.validate.outcome }}
+          PLAN_EXIT: ${{ steps.plan.outputs.exitcode }}
         run: |
-          {
-            echo "MODULE_NAME=${{ matrix.name }}"
-            echo "MODULE_PATH=${{ matrix.path }}"
-            echo "PLAN_EXITCODE=${{ steps.plan.outputs.exitcode }}"
-            echo "---PLAN_OUTPUT_START---"
-            cat plan_output.txt
-            echo "---PLAN_OUTPUT_END---"
-          } > plan_summary.txt
+          if [ "$PLAN_ENABLED" != "true" ]; then
+            mode="not-planned"
+            echo "::warning title=${{ matrix.name }} not planned::${{ matrix.path }} changed but is not planned in CI. Offline validate only: run terraform plan manually before applying."
+          elif [ "$PLAN_EXIT" = "0" ]; then mode="no-changes"
+          elif [ "$PLAN_EXIT" = "2" ]; then mode="changes"
+          else mode="plan-failed"
+          fi
+          touch plan_output.txt
+          jq -n \
+            --arg name "${{ matrix.name }}" --arg path "${{ matrix.path }}" \
+            --arg mode "$mode" --arg fmt "$FMT" --arg validate "$VALIDATE" \
+            --rawfile plan plan_output.txt \
+            '{name:$name, path:$path, mode:$mode, fmt:$fmt, validate:$validate, plan:$plan}' > result.json
 
-      - name: Upload plan summary
-        uses: actions/upload-artifact@v4
+      - name: Upload result
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: plan-${{ matrix.name }}
-          path: ${{ matrix.path }}/plan_summary.txt
-          retention-days: 1
+          name: result-${{ matrix.name }}
+          path: ${{ matrix.path }}/result.json
+          retention-days: 3
+
+      - name: Fail on plan error
+        if: matrix.plan_enabled && steps.plan.outputs.exitcode != '0' && steps.plan.outputs.exitcode != '2'
+        run: |
+          echo "::error::terraform plan failed for ${{ matrix.name }} (exit code '${{ steps.plan.outputs.exitcode }}')"
+          exit 1
 
   comment:
     name: Post PR Comment
@@ -134,85 +172,82 @@ jobs:
     if: always() && needs.detect-changes.outputs.has_changes == 'true'
     runs-on: ubuntu-latest
     steps:
-      - name: Download all plan artifacts
-        uses: actions/download-artifact@v4
+      - name: Download results
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
-          path: plans
-          pattern: plan-*
-
-      - name: Build comment body
-        id: build-comment
-        run: |
-          COMMENT="## 🏗️ Platform Terraform Plan Results\n\n"
-
-          for dir in plans/plan-*; do
-            if [ -d "$dir" ]; then
-              SUMMARY_FILE="$dir/plan_summary.txt"
-              MODULE_NAME=$(grep "^MODULE_NAME=" "$SUMMARY_FILE" | cut -d'=' -f2)
-              MODULE_PATH=$(grep "^MODULE_PATH=" "$SUMMARY_FILE" | cut -d'=' -f2)
-              EXITCODE=$(grep "^PLAN_EXITCODE=" "$SUMMARY_FILE" | cut -d'=' -f2)
-              PLAN_OUTPUT=$(sed -n '/---PLAN_OUTPUT_START---/,/---PLAN_OUTPUT_END---/p' "$SUMMARY_FILE" | sed '1d;$d')
-
-              if [ "$EXITCODE" == "0" ]; then
-                STATUS="✅"
-              elif [ "$EXITCODE" == "2" ]; then
-                STATUS="⚠️"
-              else
-                STATUS="❌"
-              fi
-
-              PLAN_SUMMARY=$(echo "$PLAN_OUTPUT" | grep -E "Plan:|No changes" | tail -1)
-              [ -z "$PLAN_SUMMARY" ] && PLAN_SUMMARY="See details below"
-
-              COMMENT+="### ${STATUS} ${MODULE_NAME}\n"
-              COMMENT+="**Path:** \`${MODULE_PATH}\`\n"
-              COMMENT+="**Summary:** ${PLAN_SUMMARY}\n\n"
-              COMMENT+="<details>\n<summary>Show Plan Output</summary>\n\n\`\`\`hcl\n${PLAN_OUTPUT}\n\`\`\`\n</details>\n\n---\n\n"
-            fi
-          done
-
-          COMMENT+="*Pushed by @${{ github.actor }} • Workflow: \`${{ github.workflow }}\`*"
-          echo -e "$COMMENT" > comment.md
+          path: results
+          pattern: result-*
+          merge-multiple: false
 
       - name: Post or update PR comment
-        uses: actions/github-script@v7
+        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7
         with:
           script: |
             const fs = require('fs');
-            const comment = fs.readFileSync('comment.md', 'utf8');
+            const path = require('path');
+            const marker = '<!-- platform-plan-results -->';
+            const labels = {
+              'no-changes':  '✅ Planned: no changes',
+              'changes':     '⚠️ Planned: changes to review',
+              'plan-failed': '❌ Plan failed',
+              'not-planned': '⏸️ NOT PLANNED: validated offline only, manual plan required',
+            };
+            const results = [];
+            if (fs.existsSync('results')) {
+              for (const dir of fs.readdirSync('results')) {
+                const f = path.join('results', dir, 'result.json');
+                if (fs.existsSync(f)) results.push(JSON.parse(fs.readFileSync(f, 'utf8')));
+              }
+            }
+            const runUrl = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`;
+            let body = `${marker}\n## 🏗️ Platform Terraform Plan Results\n\n`;
+            if (results.length === 0) {
+              body += `No module results were produced. Check the [workflow run](${runUrl}).\n`;
+            } else {
+              body += '| Module | fmt | validate | Result |\n| --- | --- | --- | --- |\n';
+              for (const r of results) {
+                body += `| \`${r.path}\` | ${r.fmt} | ${r.validate} | ${labels[r.mode] || r.mode} |\n`;
+              }
+              body += '\n';
+              const perModule = Math.floor(50000 / results.length);
+              for (const r of results.filter(r => r.mode !== 'not-planned')) {
+                const summary = (r.plan.match(/^(Plan:.*|No changes\..*)$/m) || ['See details below'])[0];
+                let out = r.plan;
+                if (out.length > perModule) out = out.slice(0, perModule) + `\n... truncated, see the workflow run`;
+                body += `### ${r.name}\n**Summary:** ${summary}\n\n<details><summary>Show plan output</summary>\n\n\`\`\`hcl\n${out}\n\`\`\`\n</details>\n\n`;
+              }
+              const notPlanned = results.filter(r => r.mode === 'not-planned');
+              if (notPlanned.length) {
+                body += `> **Not planned in CI:** ${notPlanned.map(r => '`' + r.path + '`').join(', ')}. ` +
+                        `These modules are applied manually by an operator. Run \`terraform plan\` locally and review it before merging.\n\n`;
+              }
+            }
+            body += `*Workflow: [${context.workflow}](${runUrl}) • Plans only: nothing is applied by this pipeline.*`;
 
             const { data: comments } = await github.rest.issues.listComments({
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              issue_number: context.issue.number,
+              owner: context.repo.owner, repo: context.repo.repo,
+              issue_number: context.issue.number, per_page: 100,
             });
-
-            const botComment = comments.find(c =>
-              c.user.type === 'Bot' &&
-              c.body.includes('🏗️ Platform Terraform Plan Results')
-            );
-
-            if (botComment) {
+            const existing = comments.find(c => c.user.type === 'Bot' && c.body.includes(marker));
+            if (existing) {
               await github.rest.issues.updateComment({
-                owner: context.repo.owner,
-                repo: context.repo.repo,
-                comment_id: botComment.id,
-                body: comment
+                owner: context.repo.owner, repo: context.repo.repo,
+                comment_id: existing.id, body,
               });
             } else {
               await github.rest.issues.createComment({
-                owner: context.repo.owner,
-                repo: context.repo.repo,
-                issue_number: context.issue.number,
-                body: comment
+                owner: context.repo.owner, repo: context.repo.repo,
+                issue_number: context.issue.number, body,
               });
             }
 
   no-changes:
-    name: No CI-Enabled Modules Changed
+    name: No platform modules changed (nothing validated)
     needs: detect-changes
     if: needs.detect-changes.outputs.has_changes == 'false'
     runs-on: ubuntu-latest
     steps:
       - name: Report
-        run: echo "No CI-enabled platform modules were affected by this PR"
+        run: |
+          echo "::notice::No registered platform module changed in this PR, so no Terraform validation or plan ran."
+          echo "No registered platform module changed in this PR. No Terraform validation or plan ran." >> "$GITHUB_STEP_SUMMARY"
