@@ -71,9 +71,13 @@ jobs:
         id: plan
         working-directory: ${{ matrix.path }}
         run: |
+          # Capture terraform's own exit code. With a pipe into tee, $? was tee's
+          # status (always 0), so detected drift was reported as "No drift".
           set +e
-          terraform plan -detailed-exitcode -no-color -out=tfplan 2>&1 | tee plan_output.txt
+          terraform plan -detailed-exitcode -no-color -out=tfplan > plan_output.txt 2>&1
           EXIT_CODE=$?
+          set -e
+          cat plan_output.txt
           echo "exitcode=$EXIT_CODE" >> "$GITHUB_OUTPUT"
           exit 0
 

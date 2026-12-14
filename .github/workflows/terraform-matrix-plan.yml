@@ -97,6 +97,7 @@ jobs:
           terraform validate
 
       - name: Check required inputs
+        id: inputs
         if: matrix.plan_enabled
         env:
           REQUIRED: ${{ join(matrix.required_env, ' ') }}
@@ -137,10 +138,12 @@ jobs:
           FMT: ${{ steps.fmt.outcome }}
           VALIDATE: ${{ steps.validate.outcome }}
           PLAN_EXIT: ${{ steps.plan.outputs.exitcode }}
+          INPUTS: ${{ steps.inputs.outcome }}
         run: |
           if [ "$PLAN_ENABLED" != "true" ]; then
             mode="not-planned"
             echo "::warning title=${{ matrix.name }} not planned::${{ matrix.path }} changed but is not planned in CI. Offline validate only: run terraform plan manually before applying."
+          elif [ "$INPUTS" = "failure" ]; then mode="inputs-missing"
           elif [ "$PLAN_EXIT" = "0" ]; then mode="no-changes"
           elif [ "$PLAN_EXIT" = "2" ]; then mode="changes"
           else mode="plan-failed"
@@ -190,6 +193,7 @@ jobs:
               'no-changes':  '✅ Planned: no changes',
               'changes':     '⚠️ Planned: changes to review',
               'plan-failed': '❌ Plan failed',
+              'inputs-missing': '❌ Not planned: required input missing (see job log)',
               'not-planned': '⏸️ NOT PLANNED: validated offline only, manual plan required',
             };
             const results = [];
@@ -210,7 +214,7 @@ jobs:
               }
               body += '\n';
               const perModule = Math.floor(50000 / results.length);
-              for (const r of results.filter(r => r.mode !== 'not-planned')) {
+              for (const r of results.filter(r => !['not-planned', 'inputs-missing'].includes(r.mode))) {
                 const summary = (r.plan.match(/^(Plan:.*|No changes\..*)$/m) || ['See details below'])[0];
                 let out = r.plan;
                 if (out.length > perModule) out = out.slice(0, perModule) + `\n... truncated, see the workflow run`;
