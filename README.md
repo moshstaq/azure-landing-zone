@@ -57,7 +57,7 @@ azure-landing-zone/
 │   │   ├── ADR-002.md               # hub-spoke topology
 │   │   ├── ADR-003.md               # OIDC workload identity
 │   │   └── ADR-004.md               # provider pinning
-│   ├── diagrams/                    ← draw.io sources (.drawio) and PNG exports used in this README
+│   ├── diagrams/                    ← draw.io sources (.drawio) and PNG exports used in the docs
 │   └── architecture.md              ← diagrams and design documentation
 │
 └── platform/
