@@ -1,0 +1,3 @@
+# Copy to terraform.tfvars (gitignored) or set TF_VAR_alert_email.
+# CI reads this value from the ALERT_EMAIL repository secret.
+alert_email = "platform-alerts@example.com"

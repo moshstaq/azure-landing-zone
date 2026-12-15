@@ -1,34 +1,37 @@
 {
+  "_comment": "Module registry for the platform workflows. plan_enabled: PRs run terraform plan against Azure with the read-only plan identity. apply_enabled: merges to main run terraform apply. All platform applies are manual, so apply_enabled must stay false unless that decision changes. Modules with plan_enabled false still get fmt and offline validate on PRs, and the PR comment marks them as not planned. required_env lists environment variables a plan needs; the job fails early if one is empty.",
   "modules": [
     {
       "name": "platform-connectivity",
       "path": "platform/connectivity",
       "tier": 1,
-      "ci_enabled": false
+      "plan_enabled": true,
+      "apply_enabled": false,
+      "required_env": []
     },
     {
       "name": "platform-management",
       "path": "platform/management",
       "tier": 1,
-      "ci_enabled": false
+      "plan_enabled": true,
+      "apply_enabled": false,
+      "required_env": ["TF_VAR_alert_email"]
     },
     {
       "name": "platform-governance",
       "path": "platform/governance",
       "tier": 2,
-      "ci_enabled": false
+      "plan_enabled": false,
+      "apply_enabled": false,
+      "required_env": []
     },
     {
       "name": "platform-github-oidc",
       "path": "platform/identity/github-oidc",
       "tier": 2,
-      "ci_enabled": false
-    },
-    {
-      "name": "platform-nva",
-      "path": "platform/nva",
-      "tier": 2,
-      "ci_enabled": false
+      "plan_enabled": false,
+      "apply_enabled": false,
+      "required_env": []
     }
   ]
 }

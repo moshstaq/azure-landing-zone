@@ -1,5 +1,5 @@
 variable "management_group_id" {
-  description = "Root management group ID"
+  description = "Management group that the CI identities get Reader on. Supply via TF_VAR_management_group_id or a gitignored *.auto.tfvars file."
   type        = string
 }
 
