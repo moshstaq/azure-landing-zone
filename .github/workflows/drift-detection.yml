@@ -77,6 +77,8 @@ jobs:
           terraform plan -detailed-exitcode -no-color -out=tfplan > plan_output.txt 2>&1
           EXIT_CODE=$?
           set -e
+          # Public repository: redact IDs and emails before printing or opening an issue.
+          "$GITHUB_WORKSPACE/.github/scripts/sanitize-plan.sh" plan_output.txt
           cat plan_output.txt
           echo "exitcode=$EXIT_CODE" >> "$GITHUB_OUTPUT"
           exit 0

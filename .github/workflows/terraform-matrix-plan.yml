@@ -128,6 +128,8 @@ jobs:
           terraform plan -no-color -input=false -lock-timeout=5m -detailed-exitcode -out=tfplan > plan_output.txt 2>&1
           code=$?
           set -e
+          # Public repository: redact IDs and emails before anything is printed or posted.
+          "$GITHUB_WORKSPACE/.github/scripts/sanitize-plan.sh" plan_output.txt
           cat plan_output.txt
           echo "exitcode=$code" >> "$GITHUB_OUTPUT"
 
@@ -149,6 +151,7 @@ jobs:
           else mode="plan-failed"
           fi
           touch plan_output.txt
+          "$GITHUB_WORKSPACE/.github/scripts/sanitize-plan.sh" plan_output.txt
           jq -n \
             --arg name "${{ matrix.name }}" --arg path "${{ matrix.path }}" \
             --arg mode "$mode" --arg fmt "$FMT" --arg validate "$VALIDATE" \
@@ -216,7 +219,10 @@ jobs:
               const perModule = Math.floor(50000 / results.length);
               for (const r of results.filter(r => !['not-planned', 'inputs-missing'].includes(r.mode))) {
                 const summary = (r.plan.match(/^(Plan:.*|No changes\..*)$/m) || ['See details below'])[0];
+                // Show the planned changes only, not the refresh lines before them.
                 let out = r.plan;
+                const start = out.search(/^(Terraform will perform|Terraform used the selected|No changes\.|Error: |╷)/m);
+                if (start > 0) out = out.slice(start);
                 if (out.length > perModule) out = out.slice(0, perModule) + `\n... truncated, see the workflow run`;
                 body += `### ${r.name}\n**Summary:** ${summary}\n\n<details><summary>Show plan output</summary>\n\n\`\`\`hcl\n${out}\n\`\`\`\n</details>\n\n`;
               }

@@ -39,11 +39,13 @@ resource "azurerm_subnet" "containers" {
   virtual_network_name = azurerm_virtual_network.workloads.name
   address_prefixes     = ["10.1.3.0/24"]
 
+  # Delegated to Azure Container Apps environments, matching the live subnet
+  # (previously declared as Container Instances; see PR #34).
   delegation {
-    name = "aci-delegation"
+    name = "aca"
     service_delegation {
-      name    = "Microsoft.ContainerInstance/containerGroups"
-      actions = ["Microsoft.Network/virtualNetworks/subnets/action"]
+      name    = "Microsoft.App/environments"
+      actions = ["Microsoft.Network/virtualNetworks/subnets/join/action"]
     }
   }
 }

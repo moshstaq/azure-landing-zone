@@ -175,7 +175,7 @@ Provisions the remote state storage account (TLS 1.2 minimum, no public blob acc
 
 Owns all network topology: hub VNet, spoke VNets, subnets, NSGs, route tables, VNet peerings, the Key Vault private DNS zone, and NSG diagnostic settings. Also provisions workload landing zone resource groups — `rg-workloads`, `rg-data`, and `rg-taskflow` — as boundaries for workload repositories to deploy into.
 
-NSGs are attached to `snet-containers` (default rules only) and `snet-aks` (allows all inbound from the hub range). The other subnets have no NSG. The NVA subnet has no NSG by design: traffic policy there would be enforced on the NVA itself.
+`snet-containers` is delegated to Azure Container Apps environments (`Microsoft.App/environments`). NSGs are attached to `snet-containers` (default rules only) and `snet-aks` (allows all inbound from the hub range). The other subnets have no NSG. The NVA subnet has no NSG by design: traffic policy there would be enforced on the NVA itself.
 
 Key files:
 
