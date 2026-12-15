@@ -57,6 +57,7 @@ azure-landing-zone/
 │   │   ├── ADR-002.md               # hub-spoke topology
 │   │   ├── ADR-003.md               # OIDC workload identity
 │   │   └── ADR-004.md               # provider pinning
+│   ├── diagrams/                    ← draw.io sources (.drawio) and PNG exports used in the docs
 │   └── architecture.md              ← diagrams and design documentation
 │
 └── platform/
@@ -99,68 +100,19 @@ azure-landing-zone/
 
 ## Architecture
 
+Diagrams are drawn in [draw.io](https://www.drawio.com/). The editable sources are in `docs/diagrams/*.drawio`; after editing one, export it to the matching `.png` (File → Export as → PNG, 200% zoom, 10 px border).
+
 ### Management Group Hierarchy
 
 Policy definitions and assignments are created at the management group named by `management_group_name` in `platform/governance`, and propagate to everything below it. The management groups themselves were created outside Terraform: this repository reads them through a data source and does not manage them. All platform and workload resources currently live in a single subscription.
 
-```mermaid
-graph TD
-    TRG["Tenant Root Group"]
-    MG["moshstaq<br/>management group"]
-    PLAT["platform<br/><i>intended for shared infrastructure subscriptions</i>"]
-    WORK["workloads<br/><i>application landing zones</i>"]
-    SUB["Platform subscription<br/><i>all resources today</i>"]
-
-    TRG --> MG
-    MG --> PLAT
-    MG --> WORK
-    WORK --> SUB
-
-    classDef mg fill:#0078D4,color:#fff,stroke:#005a9e
-    classDef sub fill:#e6f3ff,stroke:#0078D4
-    class MG,PLAT,WORK mg
-    class SUB sub
-```
+![Management groups and Azure Policy assignments](docs/diagrams/management-groups-and-policy.png)
 
 ### Hub-Spoke Network Topology
 
-```mermaid
-flowchart TB
-    subgraph HUB["vnet-hub 10.0.0.0/16 · rg-platform-connectivity"]
-        direction LR
-        SHARED["snet-shared-services<br/>10.0.1.0/24"]
-        APPGW["snet-appgw<br/>10.0.2.0/24"]
-        NVASUB["snet-nva<br/>10.0.3.0/28<br/>no NSG by design"]
-        NVA["NVA 10.0.3.4<br/><b>planned, not deployed</b>"]
-        DNS["privatelink.vaultcore.azure.net<br/>private DNS zone"]
-        NVASUB --- NVA
-    end
+![Hub-spoke network: hub, workloads and data VNets, peerings, route tables and the planned NVA](docs/diagrams/hub-spoke-network.png)
 
-    subgraph WL["vnet-workloads 10.1.0.0/16 · rg-workloads"]
-        direction LR
-        COMPUTE["snet-compute<br/>10.1.1.0/24"]
-        CONT["snet-containers<br/>10.1.3.0/24<br/>Container Apps delegation<br/>nsg-containers"]
-        AKS["snet-aks<br/>10.1.4.0/22<br/>nsg-aks"]
-    end
-
-    subgraph DATA["vnet-data 10.2.0.0/16 · rg-data"]
-        DSVC["snet-data-services<br/>10.2.0.0/24"]
-    end
-
-    HUB <-->|"peering"| WL
-    HUB <-->|"peering"| DATA
-    DNS -.->|"VNet link"| WL
-    WL -.->|"rt-workload: 10.2.0.0/16 → 10.0.3.4"| NVA
-    DATA -.->|"rt-data: 10.1.0.0/16 → 10.0.3.4"| NVA
-
-    classDef planned fill:#fff4ce,stroke:#c45000,stroke-dasharray: 5 5,color:#000
-    class NVA planned
-    style HUB fill:#e6f3ff,stroke:#0078D4
-    style WL fill:#e6ffe6,stroke:#107c10
-    style DATA fill:#fff8e6,stroke:#c45000
-```
-
-Solid lines are deployed; dashed lines are routes and links. The dashed amber box is planned and not deployed by this repository.
+The dashed amber box is planned and not deployed by this repository; dashed orange lines are the user-defined routes that point at it.
 
 ### Inter-Spoke Routing
 
@@ -323,38 +275,7 @@ All workflows authenticate via OIDC. The backend uses blob lease locking to prev
 
 ### How It Works
 
-```mermaid
-flowchart TD
-    PR["Pull request touching platform/** or the pipeline"]
-    DETECT["Detect changed modules<br/>.github/terraform-modules.json<br/><i>pipeline change selects every module</i>"]
-    CHECK["Every changed module:<br/>fmt -check, init -backend=false, validate<br/><i>no Azure access</i>"]
-    Q{"plan_enabled?"}
-    PLAN["terraform plan with the plan identity<br/>connectivity, management<br/><i>IDs and emails redacted</i>"]
-    NP["NOT PLANNED: manual plan required<br/>governance, github-oidc<br/><i>warning annotation</i>"]
-    COMMENT["One PR comment, updated in place<br/>a plan error fails the check"]
-    MERGE["Peer review, merge to main"]
-    APPLY["Platform Apply workflow:<br/>'Manual apply required' warnings<br/><i>apply_enabled is false for every module</i>"]
-    OP["Operator runs a reviewed plan and apply locally"]
-    DRIFT["Weekly drift detection<br/>Mondays 06:00 UTC<br/>connectivity, management"]
-    DIFF{"Non-empty plan?"}
-    ISSUE["GitHub issue opened or updated"]
-    OK["No drift"]
-
-    PR --> DETECT --> CHECK --> Q
-    Q -->|yes| PLAN --> COMMENT
-    Q -->|no| NP --> COMMENT
-    COMMENT --> MERGE --> APPLY --> OP
-    DRIFT --> DIFF
-    DIFF -->|yes| ISSUE
-    DIFF -->|no| OK
-
-    classDef warn fill:#fff4ce,stroke:#c45000,color:#000
-    classDef bad fill:#d13438,color:#fff
-    classDef good fill:#107c10,color:#fff
-    class NP,APPLY warn
-    class ISSUE bad
-    class OK,MERGE good
-```
+![CI/CD pipeline: PR plan, manual apply and weekly drift detection](docs/diagrams/cicd-pipeline.png)
 
 ### Module Registry
 

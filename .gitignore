@@ -42,6 +42,8 @@ Thumbs.db
 *.jpg
 *.jpeg
 *.gif
+# Diagram exports used by the README
+!docs/diagrams/*.png
 
 # Backups
 *.bak
