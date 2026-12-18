@@ -50,7 +50,7 @@ resource "azurerm_route_table" "data" {
 
   route = var.nva_enabled ? [
     {
-      name                   = "route-to-data"
+      name                   = "route-to-workload"
       address_prefix         = "10.1.0.0/16"
       next_hop_type          = "VirtualAppliance"
       next_hop_in_ip_address = var.nva_private_ip
