@@ -8,11 +8,15 @@ resource "azurerm_route_table" "workload" {
   resource_group_name = azurerm_resource_group.workloads.name
 
 
-  route {
-    name                   = "route-to-data"
-    address_prefix         = "10.2.0.0/16"
-    next_hop_type          = "VirtualAppliance"
-    next_hop_in_ip_address = var.nva_private_ip
+  dynamic "route" {
+    for_each = var.nva_enabled ? [1] : []
+    content {
+      name                   = "route-to-data"
+      address_prefix         = "10.2.0.0/16"
+      next_hop_type          = "VirtualAppliance"
+      next_hop_in_ip_address = var.nva_private_ip
+
+    }
   }
 
   tags = {
@@ -45,12 +49,15 @@ resource "azurerm_route_table" "data" {
   location            = var.location
   resource_group_name = azurerm_resource_group.data.name
 
+  dynamic "route" {
+    for_each = var.nva_enabled ? [1] : []
+    content {
+      name                   = "route-to-workloads"
+      address_prefix         = "10.1.0.0/16"
+      next_hop_type          = "VirtualAppliance"
+      next_hop_in_ip_address = var.nva_private_ip
+    }
 
-  route {
-    name                   = "route-to-workloads"
-    address_prefix         = "10.1.0.0/16"
-    next_hop_type          = "VirtualAppliance"
-    next_hop_in_ip_address = var.nva_private_ip
   }
 
   tags = {
