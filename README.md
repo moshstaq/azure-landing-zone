@@ -1,6 +1,6 @@
 # Azure Landing Zone
 
-Azure platform foundation built with Terraform. Hub-spoke networking with cross-spoke routing designed to pass through a hub NVA, centralised observability, secretless CI/CD authentication, and a governed identity model for workload repositories. This repository owns the platform layer only — it never deploys application workloads.
+Azure platform foundation built with Terraform. Hub-spoke networking with cross-spoke routing designed to pass through a hub NVA, centralised observability, secretless CI/CD authentication, and a governed identity model for workload repositories. This repository owns the platform layer only — it never deploys application workloads.`
 
 [![Terraform](https://img.shields.io/badge/Terraform-1.5+-623CE4?logo=terraform)](https://terraform.io)
 [![Azure](https://img.shields.io/badge/Azure-Landing%20Zone-0078D4?logo=microsoft-azure)](https://azure.microsoft.com)
@@ -20,21 +20,21 @@ This repository owns: hub-spoke networking, Azure Policy governance, centralised
 
 The status below reflects the Terraform and workflows in this repository. Items marked planned are designed and documented but not built.
 
-| Capability                                                      | Status          | Notes                                                                                   |
-| --------------------------------------------------------------- | --------------- | --------------------------------------------------------------------------------------- |
-| Remote state: per-module state, versioning, soft delete, lock    | Implemented     | `platform/bootstrap`                                                                    |
-| Hub-spoke VNets, peering, subnets, NSGs, route tables            | Implemented     | `platform/connectivity`                                                                 |
-| Key Vault private DNS zone linked to the workloads spoke         | Implemented     | `platform/connectivity/private-dns.tf`                                                  |
-| Cross-spoke routing through a hub NVA                            | Partial         | UDRs point at `10.0.3.4`; no NVA is defined in this repository (see Inter-Spoke Routing) |
-| Log Analytics, Activity Log export, KQL alerts, budgets, backup  | Implemented     | `platform/management`                                                                   |
-| Azure Policy at management group scope (4 assignments)           | Implemented     | `platform/governance`, applied manually                                                 |
-| OIDC identities for CI, separate plan and apply identities       | Implemented     | `platform/identity/github-oidc`, applied manually                                       |
-| PR plan for connectivity and management                          | Implemented     | `terraform-matrix-plan.yml`                                                             |
-| Weekly drift detection for connectivity and management           | Implemented     | `drift-detection.yml`                                                                   |
-| CI apply                                                         | Disabled        | All platform applies are manual by design                                               |
-| Management group hierarchy as code                               | Not in this repo | The management groups exist in Azure and are read, not managed                         |
-| Hub NVA, Azure Firewall, Bastion, VPN/ExpressRoute gateway       | Planned         | Cost trade-offs recorded in ADR-002                                                     |
-| Provider lock files committed (ADR-004)                          | Planned         | Lock files are currently gitignored; providers use `~>` constraints                    |
+| Capability                                                      | Status           | Notes                                                                                    |
+| --------------------------------------------------------------- | ---------------- | ---------------------------------------------------------------------------------------- |
+| Remote state: per-module state, versioning, soft delete, lock   | Implemented      | `platform/bootstrap`                                                                     |
+| Hub-spoke VNets, peering, subnets, NSGs, route tables           | Implemented      | `platform/connectivity`                                                                  |
+| Key Vault private DNS zone linked to the workloads spoke        | Implemented      | `platform/connectivity/private-dns.tf`                                                   |
+| Cross-spoke routing through a hub NVA                           | Partial          | UDRs point at `10.0.3.4`; no NVA is defined in this repository (see Inter-Spoke Routing) |
+| Log Analytics, Activity Log export, KQL alerts, budgets, backup | Implemented      | `platform/management`                                                                    |
+| Azure Policy at management group scope (4 assignments)          | Implemented      | `platform/governance`, applied manually                                                  |
+| OIDC identities for CI, separate plan and apply identities      | Implemented      | `platform/identity/github-oidc`, applied manually                                        |
+| PR plan for connectivity and management                         | Implemented      | `terraform-matrix-plan.yml`                                                              |
+| Weekly drift detection for connectivity and management          | Implemented      | `drift-detection.yml`                                                                    |
+| CI apply                                                        | Disabled         | All platform applies are manual by design                                                |
+| Management group hierarchy as code                              | Not in this repo | The management groups exist in Azure and are read, not managed                           |
+| Hub NVA, Azure Firewall, Bastion, VPN/ExpressRoute gateway      | Planned          | Cost trade-offs recorded in ADR-002                                                      |
+| Provider lock files committed (ADR-004)                         | Planned          | Lock files are currently gitignored; providers use `~>` constraints                      |
 
 ---
 
@@ -189,41 +189,41 @@ This module is excluded from CI plan, apply and drift detection. It manages Entr
 
 #### Current Service Principals
 
-| Identity                                                   | Scope                       | Role                          |
-| ---------------------------------------------------------- | --------------------------- | ----------------------------- |
-| azure-landing-zone (apply)                                 | rg-platform-connectivity    | Contributor                   |
-| azure-landing-zone (apply)                                 | rg-platform-management      | Contributor                   |
-| azure-landing-zone (apply)                                 | rg-workloads                | Contributor                   |
-| azure-landing-zone (apply)                                 | rg-data                     | Contributor                   |
-| azure-landing-zone (apply)                                 | rg-tfstate                  | Storage Blob Data Contributor |
-| azure-landing-zone (apply)                                 | rg-tfstate                  | Reader                        |
-| azure-landing-zone (apply)                                 | rg-taskflow                 | Reader                        |
-| azure-landing-zone (apply)                                 | subscription                | Monitoring Reader             |
-| azure-landing-zone (apply)                                 | subscription                | Cost Management Reader        |
-| azure-landing-zone (apply)                                 | management group            | Reader                        |
-| azure-landing-zone (plan, `sp-github-actions-azure-landing-zone-plan`) | rg-tfstate      | Storage Blob Data Contributor |
-| azure-landing-zone (plan)                                  | management group            | Reader                        |
-| taskflow-platform                                          | rg-taskflow                 | Contributor                   |
-| taskflow-platform                                          | rg-workloads                | Network Contributor           |
-| taskflow-platform                                          | rg-tfstate                  | Storage Blob Data Contributor |
-| taskflow-platform                                          | rg-tfstate                  | Reader                        |
-| stratum-platform                                           | rg-workloads                | Contributor                   |
-| stratum-platform                                           | rg-platform-connectivity    | Reader                        |
-| stratum-platform                                           | rg-platform-management      | Reader                        |
-| stratum-platform                                           | rg-taskflow                 | Reader                        |
-| stratum-platform                                           | rg-tfstate                  | Storage Blob Data Contributor |
-| stratum-platform                                           | rg-tfstate                  | Reader                        |
+| Identity                                                               | Scope                    | Role                          |
+| ---------------------------------------------------------------------- | ------------------------ | ----------------------------- |
+| azure-landing-zone (apply)                                             | rg-platform-connectivity | Contributor                   |
+| azure-landing-zone (apply)                                             | rg-platform-management   | Contributor                   |
+| azure-landing-zone (apply)                                             | rg-workloads             | Contributor                   |
+| azure-landing-zone (apply)                                             | rg-data                  | Contributor                   |
+| azure-landing-zone (apply)                                             | rg-tfstate               | Storage Blob Data Contributor |
+| azure-landing-zone (apply)                                             | rg-tfstate               | Reader                        |
+| azure-landing-zone (apply)                                             | rg-taskflow              | Reader                        |
+| azure-landing-zone (apply)                                             | subscription             | Monitoring Reader             |
+| azure-landing-zone (apply)                                             | subscription             | Cost Management Reader        |
+| azure-landing-zone (apply)                                             | management group         | Reader                        |
+| azure-landing-zone (plan, `sp-github-actions-azure-landing-zone-plan`) | rg-tfstate               | Storage Blob Data Contributor |
+| azure-landing-zone (plan)                                              | management group         | Reader                        |
+| taskflow-platform                                                      | rg-taskflow              | Contributor                   |
+| taskflow-platform                                                      | rg-workloads             | Network Contributor           |
+| taskflow-platform                                                      | rg-tfstate               | Storage Blob Data Contributor |
+| taskflow-platform                                                      | rg-tfstate               | Reader                        |
+| stratum-platform                                                       | rg-workloads             | Contributor                   |
+| stratum-platform                                                       | rg-platform-connectivity | Reader                        |
+| stratum-platform                                                       | rg-platform-management   | Reader                        |
+| stratum-platform                                                       | rg-taskflow              | Reader                        |
+| stratum-platform                                                       | rg-tfstate               | Storage Blob Data Contributor |
+| stratum-platform                                                       | rg-tfstate               | Reader                        |
 
 The plan identity needs blob write on `rg-tfstate` to take the state lease (lock) during `terraform plan`. It has no write access to any platform resource.
 
 #### Federated Credentials
 
-| Identity                     | Subjects trusted                                                  |
-| ---------------------------- | ----------------------------------------------------------------- |
-| azure-landing-zone (apply)   | `environment:azure-production` only                               |
-| azure-landing-zone (plan)    | `ref:refs/heads/main`, `pull_request`                             |
-| taskflow-platform            | `ref:refs/heads/main`, `pull_request`, `environment:azure-production` |
-| stratum-platform             | `ref:refs/heads/main`, `pull_request`, `environment:azure-production` |
+| Identity                   | Subjects trusted                                                      |
+| -------------------------- | --------------------------------------------------------------------- |
+| azure-landing-zone (apply) | `environment:azure-production` only                                   |
+| azure-landing-zone (plan)  | `ref:refs/heads/main`, `pull_request`                                 |
+| taskflow-platform          | `ref:refs/heads/main`, `pull_request`, `environment:azure-production` |
+| stratum-platform           | `ref:refs/heads/main`, `pull_request`, `environment:azure-production` |
 
 Only a job running in the `azure-production` GitHub environment can obtain a token for the landing-zone apply identity. PR and scheduled jobs in this repository use the plan identity.
 
@@ -235,12 +235,12 @@ Only a job running in the `azure-production` GitHub environment can obtain a tok
 
 Four assignments at management group scope, inherited by all child subscriptions:
 
-| Assignment                                   | Definition                    | Effect           | Purpose                                                          |
-| -------------------------------------------- | ----------------------------- | ---------------- | ---------------------------------------------------------------- |
-| Require Environment tag on resource groups   | Custom                        | Audit            | Flags resource groups without an `Environment` tag               |
-| Allow eastus2 only                           | Custom (Indexed mode)         | Deny             | Blocks resources outside the allowed regions                     |
-| Allowed locations for resource groups        | Built-in                      | Audit            | Covers resource groups, which Indexed mode does not evaluate (issue #27) |
-| Audit Activity Log diagnostics               | Custom                        | AuditIfNotExists | Reports subscriptions whose Activity Log is not sent to law-platform |
+| Assignment                                 | Definition            | Effect           | Purpose                                                                  |
+| ------------------------------------------ | --------------------- | ---------------- | ------------------------------------------------------------------------ |
+| Require Environment tag on resource groups | Custom                | Audit            | Flags resource groups without an `Environment` tag                       |
+| Allow eastus2 only                         | Custom (Indexed mode) | Deny             | Blocks resources outside the allowed regions                             |
+| Allowed locations for resource groups      | Built-in              | Audit            | Covers resource groups, which Indexed mode does not evaluate (issue #27) |
+| Audit Activity Log diagnostics             | Custom                | AuditIfNotExists | Reports subscriptions whose Activity Log is not sent to law-platform     |
 
 The Activity Log policy only audits. Terraform (`platform/management/activity-logs.tf`) is the single owner of the diagnostic setting; an earlier DeployIfNotExists version conflicted with it (issue #28). The resource group locations assignment is in Audit while existing groups are reviewed; switching it to Deny is a planned follow-up.
 
@@ -253,11 +253,11 @@ Centralised Log Analytics workspace (`law-platform`, 30-day retention, 1 GB dail
 
 Three KQL-based scheduled query alerts run against this workspace:
 
-| Alert                            | Severity | Frequency | Query matches                                                 |
-| -------------------------------- | -------- | --------- | ------------------------------------------------------------- |
-| alert-policy-noncompliance       | 2 (Warning) | Hourly | Failed Activity Log entries in the Policy category            |
-| alert-terraform-apply-failure    | 1 (Error)   | Hourly | Failed Activity Log operations whose name contains `deployments` (ARM deployments) |
-| alert-nsg-deny-spike             | 2 (Warning) | 15 min | More than 100 blocked connections in 15 minutes               |
+| Alert                         | Severity    | Frequency | Query matches                                                                      |
+| ----------------------------- | ----------- | --------- | ---------------------------------------------------------------------------------- |
+| alert-policy-noncompliance    | 2 (Warning) | Hourly    | Failed Activity Log entries in the Policy category                                 |
+| alert-terraform-apply-failure | 1 (Error)   | Hourly    | Failed Activity Log operations whose name contains `deployments` (ARM deployments) |
+| alert-nsg-deny-spike          | 2 (Warning) | 15 min    | More than 100 blocked connections in 15 minutes                                    |
 
 All alerts route to a central Action Group (`ag-platform-alerts`) with email notification.
 
@@ -281,22 +281,22 @@ All workflows authenticate via OIDC. The backend uses blob lease locking to prev
 
 `.github/terraform-modules.json` sets, per module:
 
-| Module               | plan_enabled | apply_enabled | Drift detection | Why                                                               |
-| -------------------- | ------------ | ------------- | --------------- | ----------------------------------------------------------------- |
-| connectivity         | true         | false         | Yes             | Plan identity can read it; applies are manual                     |
-| management           | true         | false         | Yes             | Plan identity can read it; applies are manual                     |
-| governance           | false        | false         | No              | Management group scope privileges exceed the CI boundary          |
-| identity/github-oidc | false        | false         | No              | Requires Microsoft Graph permissions incompatible with CI         |
+| Module               | plan_enabled | apply_enabled | Drift detection | Why                                                       |
+| -------------------- | ------------ | ------------- | --------------- | --------------------------------------------------------- |
+| connectivity         | true         | false         | Yes             | Plan identity can read it; applies are manual             |
+| management           | true         | false         | Yes             | Plan identity can read it; applies are manual             |
+| governance           | false        | false         | No              | Management group scope privileges exceed the CI boundary  |
+| identity/github-oidc | false        | false         | No              | Requires Microsoft Graph permissions incompatible with CI |
 
 ### Variable inputs
 
 Environment-specific values are not committed. `terraform.tfvars` files are gitignored, except the non-sensitive `platform/identity/github-oidc/terraform.tfvars`; each module that needs inputs has a `terraform.tfvars.example`.
 
-| Module               | Variable                     | Local apply                              | CI                                   |
-| -------------------- | ---------------------------- | ---------------------------------------- | ------------------------------------ |
-| management           | `alert_email`                | `terraform.tfvars` or `TF_VAR_alert_email` | `ALERT_EMAIL` repository secret     |
-| governance           | `management_group_name`, `log_analytics_workspace_id` | `terraform.tfvars` or `TF_VAR_*` | Not run in CI                      |
-| identity/github-oidc | `management_group_id`        | `TF_VAR_management_group_id` or a gitignored `*.auto.tfvars` | Not run in CI   |
+| Module               | Variable                                              | Local apply                                                  | CI                              |
+| -------------------- | ----------------------------------------------------- | ------------------------------------------------------------ | ------------------------------- |
+| management           | `alert_email`                                         | `terraform.tfvars` or `TF_VAR_alert_email`                   | `ALERT_EMAIL` repository secret |
+| governance           | `management_group_name`, `log_analytics_workspace_id` | `terraform.tfvars` or `TF_VAR_*`                             | Not run in CI                   |
+| identity/github-oidc | `management_group_id`                                 | `TF_VAR_management_group_id` or a gitignored `*.auto.tfvars` | Not run in CI                   |
 
 The plan and drift workflows fail early with a clear error if `ALERT_EMAIL` is not set, rather than reporting a false change.
 
@@ -342,14 +342,14 @@ After step 4, PRs that change connectivity or management get a plan in CI. All a
 
 ## Resource Group Layout
 
-| Resource Group           | Tier         | Purpose                                         | Lifecycle                               |
-| ------------------------ | ------------ | ----------------------------------------------- | --------------------------------------- |
-| rg-tfstate               | Platform     | Terraform remote state storage                  | Permanent                               |
-| rg-platform-connectivity | Platform     | Hub VNet, Key Vault private DNS zone            | Permanent                               |
-| rg-platform-management   | Platform     | Log Analytics, alerts, backup, budgets          | Permanent                               |
-| rg-workloads             | Landing Zone | Workloads spoke VNet, NSGs, route table         | Permanent                               |
-| rg-data                  | Landing Zone | Data spoke VNet, `snet-data-services`, route table | Permanent                            |
-| rg-taskflow              | Landing Zone | Empty boundary for taskflow-platform            | Permanent boundary / Ephemeral contents |
+| Resource Group           | Tier         | Purpose                                            | Lifecycle                               |
+| ------------------------ | ------------ | -------------------------------------------------- | --------------------------------------- |
+| rg-tfstate               | Platform     | Terraform remote state storage                     | Permanent                               |
+| rg-platform-connectivity | Platform     | Hub VNet, Key Vault private DNS zone               | Permanent                               |
+| rg-platform-management   | Platform     | Log Analytics, alerts, backup, budgets             | Permanent                               |
+| rg-workloads             | Landing Zone | Workloads spoke VNet, NSGs, route table            | Permanent                               |
+| rg-data                  | Landing Zone | Data spoke VNet, `snet-data-services`, route table | Permanent                               |
+| rg-taskflow              | Landing Zone | Empty boundary for taskflow-platform               | Permanent boundary / Ephemeral contents |
 
 ---
 
