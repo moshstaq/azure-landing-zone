@@ -1,0 +1,8 @@
+# Copy to terraform.tfvars (gitignored) or set TF_VAR_* environment variables.
+# This module is applied manually; see README "governance".
+
+# Name (ID) of the management group that receives the policy definitions and assignments.
+management_group_name = "<management-group-id>"
+
+# Full resource ID of law-platform (terraform output log_analytics_workspace_id in platform/management).
+log_analytics_workspace_id = "/subscriptions/<subscription-id>/resourceGroups/rg-platform-management/providers/Microsoft.OperationalInsights/workspaces/law-platform"
