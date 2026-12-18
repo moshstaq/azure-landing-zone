@@ -1,6 +1,6 @@
 # Azure Landing Zone
 
-Azure platform foundation built with Terraform. Hub-spoke networking with forced tunnelling through a hub NVA, centralised observability, secretless CI/CD authentication, and a governed identity model for workload repositories. This repository owns the platform layer only — it never deploys application workloads.`
+Azure platform foundation built with Terraform. Hub-spoke networking with cross-spoke routing designed to pass through a hub NVA, centralised observability, secretless CI/CD authentication, and a governed identity model for workload repositories. This repository owns the platform layer only — it never deploys application workloads.`
 
 [![Terraform](https://img.shields.io/badge/Terraform-1.5+-623CE4?logo=terraform)](https://terraform.io)
 [![Azure](https://img.shields.io/badge/Azure-Landing%20Zone-0078D4?logo=microsoft-azure)](https://azure.microsoft.com)
