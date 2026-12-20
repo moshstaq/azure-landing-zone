@@ -18,7 +18,7 @@ The Activity Log assignment only audits: Terraform in `platform/management` owns
 
 ## Hub-Spoke Network Topology
 
-The hub VNet is owned by the platform team. Spoke VNets are owned by landing zones. Peering is bi-directional — spoke traffic can reach hub shared services, hub can reach spoke workloads. Cross-spoke routing is optional and off by default (`nva_enabled = false`, ADR-005): the spoke route tables hold no routes, so there is no spoke-to-spoke path and each spoke is self-contained. When `nva_enabled = true`, both spoke route tables send the other spoke's range to `10.0.3.4` in `snet-nva`. No NVA is deployed by this repository; it is deferred on cost, and Azure Firewall would be the production choice.
+The landing zone owns the whole network: the hub VNet and both spoke VNets, with their subnets, NSGs and route tables, are defined in `platform/connectivity`. Workload repositories consume these as outputs and deploy into the spoke they need, without changing platform networking. Peering is bi-directional — spoke traffic can reach hub shared services, hub can reach spoke workloads. Cross-spoke routing is optional and off by default (`nva_enabled = false`, ADR-005): the spoke route tables hold no routes, so there is no spoke-to-spoke path and each spoke is self-contained. When `nva_enabled = true`, both spoke route tables send the other spoke's range to `10.0.3.4` in `snet-nva`. No NVA is deployed by this repository; it is deferred on cost, and Azure Firewall would be the production choice.
 
 ![Hub-spoke network topology with the optional NVA routes](diagrams/hub-spoke-network.png)
 
@@ -84,7 +84,7 @@ A token issued to a PR or scheduled job in this repository can only be exchanged
 
 ### Why hub-spoke over a flat VNet?
 
-Spoke VNets are independently managed — the workloads team controls their address space, subnets, and NSGs without touching platform networking. Adding a second landing zone is a new spoke, not a change to existing infrastructure. The hub provides a single point for shared services and, when an NVA is deployed and `nva_enabled` is set, inspected inter-spoke routing.
+Each spoke is an isolated network for a class of workload, defined by the platform so that workloads never touch platform networking. Workload repositories deploy into the spoke they need and consume its subnets and NSGs as outputs. Adding a second landing zone is a new spoke, not a change to existing infrastructure. The hub provides a single point for shared services and, when an NVA is deployed and `nva_enabled` is set, inspected inter-spoke routing.
 
 ### Why modular state over a single backend?
 
