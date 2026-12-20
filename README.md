@@ -1,6 +1,6 @@
 # Azure Landing Zone
 
-Azure platform foundation built with Terraform. Hub-spoke networking with cross-spoke routing designed to pass through a hub NVA, centralised observability, secretless CI/CD authentication, and a governed identity model for workload repositories. This repository owns the platform layer only — it never deploys application workloads.
+Azure platform foundation built with Terraform. Hub-spoke networking with optional cross-spoke routing through a hub NVA (off by default), centralised observability, secretless CI/CD authentication, and a governed identity model for workload repositories. This repository owns the platform layer only — it never deploys application workloads.
 
 [![Terraform](https://img.shields.io/badge/Terraform-1.5+-623CE4?logo=terraform)](https://terraform.io)
 [![Azure](https://img.shields.io/badge/Azure-Landing%20Zone-0078D4?logo=microsoft-azure)](https://azure.microsoft.com)
@@ -25,7 +25,7 @@ The status below reflects the Terraform and workflows in this repository. Items 
 | Remote state: per-module state, versioning, soft delete, lock   | Implemented      | `platform/bootstrap`                                                                     |
 | Hub-spoke VNets, peering, subnets, NSGs, route tables           | Implemented      | `platform/connectivity`                                                                  |
 | Key Vault private DNS zone linked to the workloads spoke        | Implemented      | `platform/connectivity/private-dns.tf`                                                   |
-| Cross-spoke routing through a hub NVA                           | Partial          | UDRs point at `10.0.3.4`; no NVA is defined in this repository (see Inter-Spoke Routing) |
+| Cross-spoke routing through a hub NVA                           | Optional, off    | UDRs created only when `nva_enabled = true` (default `false`); see ADR-005               |
 | Log Analytics, Activity Log export, KQL alerts, budgets, backup | Implemented      | `platform/management`                                                                    |
 | Azure Policy at management group scope (4 assignments)          | Implemented      | `platform/governance`, applied manually                                                  |
 | OIDC identities for CI, separate plan and apply identities      | Implemented      | `platform/identity/github-oidc`, applied manually                                        |
@@ -33,7 +33,7 @@ The status below reflects the Terraform and workflows in this repository. Items 
 | Weekly drift detection for connectivity and management          | Implemented      | `drift-detection.yml`                                                                    |
 | CI apply                                                        | Disabled         | All platform applies are manual by design                                                |
 | Management group hierarchy as code                              | Not in this repo | The management groups exist in Azure and are read, not managed                           |
-| Hub NVA, Azure Firewall, Bastion, VPN/ExpressRoute gateway      | Planned          | Cost trade-offs recorded in ADR-002                                                      |
+| Hub NVA, Azure Firewall, Bastion, VPN/ExpressRoute gateway      | Not deployed     | Deferred on cost; trade-offs recorded in ADR-002 and ADR-005                             |
 | Provider lock files committed (ADR-004)                         | Planned          | Lock files are currently gitignored; providers use `~>` constraints                      |
 
 ---
@@ -110,15 +110,18 @@ Policy definitions and assignments are created at the management group named by 
 
 ### Hub-Spoke Network Topology
 
-![Hub-spoke network: hub, workloads and data VNets, peerings, route tables and the planned NVA](docs/diagrams/hub-spoke-network.png)
+![Hub-spoke network: hub, workloads and data VNets, peerings, route tables and the optional NVA routes](docs/diagrams/hub-spoke-network.png)
 
-The dashed amber box is planned and not deployed by this repository; dashed orange lines are the user-defined routes that point at it.
+The dashed amber box is the NVA, which is not deployed (deferred on cost, ADR-005). Dashed orange lines are the user-defined routes that point at it; they are created only when `nva_enabled = true`.
 
 ### Inter-Spoke Routing
 
-Spoke-to-spoke traffic is not transitive through peering alone. Both spoke route tables send the other spoke's address range to `10.0.3.4` in `snet-nva`, so cross-spoke traffic would be inspected in the hub and return symmetrically. There is no default (`0.0.0.0/0`) route: internet egress is not forced through the hub.
+Spoke-to-spoke traffic is not transitive through peering alone. Cross-spoke routing is controlled by the `nva_enabled` variable in `platform/connectivity` (default `false`, ADR-005):
 
-**Current state:** no NVA, NIC or `platform/nva` module exists in this repository. Unless an appliance has been deployed at `10.0.3.4` outside Terraform, traffic between the workloads and data spokes has no working next hop. Spoke-to-hub traffic is unaffected. The design intends AKS internet egress to use a NAT Gateway rather than the NVA; no NAT Gateway is defined in this repository.
+- **`nva_enabled = false` (default):** both spoke route tables exist but hold no routes, so there is no spoke-to-spoke path. Each spoke is self-contained, and no current workload needs cross-spoke traffic. Spoke-to-hub traffic is unaffected.
+- **`nva_enabled = true`:** both spoke route tables send the other spoke's address range to `10.0.3.4` in `snet-nva`, so cross-spoke traffic is inspected in the hub and returns symmetrically. Deploy an NVA (or Azure Firewall) at that address with IP forwarding on before enabling it.
+
+No NVA, NIC or `platform/nva` module exists in this repository: it is deferred on cost (WAF Cost Optimisation). In production, Azure Firewall in the hub would be the preferred inspection point. There is no default (`0.0.0.0/0`) route: internet egress is not forced through the hub. The design intends AKS internet egress to use a NAT Gateway rather than the NVA; no NAT Gateway is defined in this repository.
 
 ### Terraform State Strategy
 
@@ -358,9 +361,10 @@ After step 4, PRs that change connectivity or management get a plan in CI. All a
 | ADR     | Decision                                                 | Implementation                                  |
 | ------- | -------------------------------------------------------- | ----------------------------------------------- |
 | ADR-001 | Per-module Azure Blob Storage for Terraform remote state | Implemented                                     |
-| ADR-002 | Hub-spoke network topology                               | Implemented, except the NVA (planned)           |
+| ADR-002 | Hub-spoke network topology                               | Implemented, except the NVA (see ADR-005)       |
 | ADR-003 | OIDC workload identity over service principal secrets    | Implemented                                     |
 | ADR-004 | Terraform provider pinning to exact versions             | Not yet implemented (see the ADR's status note) |
+| ADR-005 | Make hub NVA routing optional (off by default)           | Implemented                                     |
 
 Full records in `docs/adr/`.
 
